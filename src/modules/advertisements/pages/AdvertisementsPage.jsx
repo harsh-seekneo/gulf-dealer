@@ -386,10 +386,28 @@ const getTierPrice = (plan, durationDays) =>
     )?.price || 0,
   );
 
+const hasConfiguredPrice = (value) =>
+  value !== null &&
+  value !== undefined &&
+  !(typeof value === "string" && value.trim() === "") &&
+  Number.isFinite(Number(value)) &&
+  Number(value) >= 0;
+
+const hasConfiguredTierPrice = (plan, durationDays) => {
+  const tier = plan?.pricingTiers?.find(
+    (item) => Number(item.durationDays) === Number(durationDays),
+  );
+
+  return Boolean(tier) && hasConfiguredPrice(tier.price);
+};
+
 const getMostPopularDuration = (pricingTiers = []) =>
   pricingTiers.find((tier) => tier.isMostPopular)?.durationDays || 30;
 
 const getBundlePrice = (bundle) => Number(bundle?.bundlePrice || 0);
+
+const hasConfiguredBundlePrice = (bundle) =>
+  Boolean(bundle) && hasConfiguredPrice(bundle.bundlePrice);
 
 const getBundleSlotsFromItems = (bundle) => {
   const slots = [];
@@ -1196,6 +1214,9 @@ function CreateAdModal({ draft, onClose, onCreated, planAdBenefits = {} }) {
   const price = isBundlePackage
     ? getBundlePrice(selectedBundle)
     : getTierPrice(selectedPlan, form.durationDays);
+  const hasConfiguredPackagePrice = isBundlePackage
+    ? hasConfiguredBundlePrice(selectedBundle)
+    : hasConfiguredTierPrice(selectedPlan, form.durationDays);
   const selectedPlanBenefit = planAdBenefits[form.category];
   const hasSelectedPlanBenefit =
     Number(selectedPlanBenefit?.remaining || 0) > 0;
@@ -1415,7 +1436,9 @@ function CreateAdModal({ draft, onClose, onCreated, planAdBenefits = {} }) {
     if (form.packageType === "BUNDLE") {
       if (!form.bundleCode) return "Choose a promotion bundle.";
       if (!selectedBundle) return "Selected promotion bundle is not available.";
-      if (!price) return "Pricing is not configured for this package.";
+      if (!hasConfiguredPackagePrice) {
+        return "Pricing is not configured for this package.";
+      }
       return "";
     } else if (!form.category) {
       return "Choose advertisement placement.";
@@ -1426,7 +1449,11 @@ function CreateAdModal({ draft, onClose, onCreated, planAdBenefits = {} }) {
       return "Business category is required.";
     if (callPhoneError) return callPhoneError;
     if (whatsappPhoneError) return whatsappPhoneError;
-    if (!isIncludedWithPlan && !isIncludedBundleSlot && !price) {
+    if (
+      !isIncludedWithPlan &&
+      !isIncludedBundleSlot &&
+      !hasConfiguredPackagePrice
+    ) {
       return "Pricing is not configured for this package.";
     }
     const missing = devices.find(
@@ -1640,7 +1667,12 @@ function CreateAdModal({ draft, onClose, onCreated, planAdBenefits = {} }) {
       }
     }
 
-    if (step === 4 && !price && !isIncludedWithPlan && !isIncludedBundleSlot) {
+    if (
+      step === 4 &&
+      !hasConfiguredPackagePrice &&
+      !isIncludedWithPlan &&
+      !isIncludedBundleSlot
+    ) {
       setError("Pricing is not configured for this package.");
       return;
     }
