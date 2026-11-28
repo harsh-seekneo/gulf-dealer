@@ -871,7 +871,7 @@ const ListingDetailPage = () => {
     try {
       const updatedListing = await renewDealerCycleListingApi(listing._id);
       setListing(updatedListing);
-      showToast("Listing sent for renewal review", "success");
+      showToast("Listing renewed for the current cycle", "success");
     } catch (error) {
       showToast(
         error.response?.data?.message || "Unable to renew this listing",
