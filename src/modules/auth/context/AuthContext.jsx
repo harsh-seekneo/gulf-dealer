@@ -8,53 +8,39 @@ import {
 import {
   getCurrentUserApi,
   logoutUserApi,
-  refreshTokenApi,
 } from "../api/authApi";
 import { getDealerStatusApi } from "../../dealer/api/dealerApi";
 import { isDealerUser } from "../utils/dealerAccess";
 import { removeAccessToken } from "../../../utils/tokenStorage";
 import { AuthContext } from "./authContextCore";
 import { USER_APP_URL } from "../../../config/env";
-
-const SESSION_CHECK_INTERVAL_MS = 15000;
+import { isSessionRejected, refreshSession } from "../../../services/apiClient";
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [dealerStatus, setDealerStatus] = useState(null);
+  const [dealerAccess, setDealerAccess] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
-
-  const loadDealerStatus = useCallback(async () => {
-    try {
-      const result = await getDealerStatusApi();
-      const status = result.status || result.dealer?.status || null;
-
-      setDealerStatus(status);
-      return status;
-    } catch {
-      setDealerStatus(null);
-      return null;
-    }
-  }, []);
+  const [sessionError, setSessionError] = useState(false);
+  const [sessionAttempt, setSessionAttempt] = useState(0);
 
   const clearSession = useCallback(() => {
     removeAccessToken();
     setUser(null);
-    setDealerStatus(null);
+    setDealerAccess(null);
+  }, []);
+
+  const retrySession = useCallback(() => {
+    setIsLoading(true);
+    setSessionError(false);
+    setSessionAttempt((attempt) => attempt + 1);
   }, []);
 
   const refreshUser = useCallback(async () => {
-    await refreshTokenApi();
-
     const currentUser = await getCurrentUserApi();
-    const status = await loadDealerStatus();
-
-    setUser(currentUser || null);
-
-    return {
-      user: currentUser || null,
-      dealerStatus: status,
-    };
-  }, [loadDealerStatus]);
+    const access = isDealerUser(currentUser, null) ? await getDealerStatusApi() : null;
+    setUser(currentUser);
+    setDealerAccess(access);
+  }, []);
 
   const logout = useCallback(async () => {
     try {
@@ -72,20 +58,27 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let isMounted = true;
 
-    const validateSession = async ({ showLoader = false } = {}) => {
+    const restoreSession = async () => {
       try {
-        if (showLoader && isMounted) {
-          setIsLoading(true);
+        const { user: currentUser } = await refreshSession();
+        if (!isMounted) return;
+
+        if (!currentUser) {
+          throw new Error("User missing after session restore");
         }
 
-        const session = await refreshUser();
+        const access = isDealerUser(currentUser, null) ? await getDealerStatusApi() : null;
         if (isMounted) {
-          setUser(session.user || null);
-          setDealerStatus(session.dealerStatus || null);
+          setUser(currentUser);
+          setDealerAccess(access);
         }
-      } catch {
-        if (isMounted) {
+      } catch (error) {
+        if (!isMounted) return;
+
+        if (isSessionRejected(error)) {
           clearSession();
+        } else {
+          setSessionError(true);
         }
       } finally {
         if (isMounted) {
@@ -94,44 +87,29 @@ export function AuthProvider({ children }) {
       }
     };
 
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        validateSession();
-      }
-    };
-
-    const handleFocus = () => {
-      validateSession();
-    };
-
-    validateSession({ showLoader: true });
-    window.addEventListener("focus", handleFocus);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    const sessionInterval = window.setInterval(
-      () => validateSession(),
-      SESSION_CHECK_INTERVAL_MS,
-    );
+    restoreSession();
 
     return () => {
       isMounted = false;
-      window.clearInterval(sessionInterval);
-      window.removeEventListener("focus", handleFocus);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [clearSession, refreshUser]);
+  }, [clearSession, sessionAttempt]);
 
+  const dealerStatus = dealerAccess?.status || dealerAccess?.dealer?.status || null;
+  const dealer = dealerAccess?.dealer || null;
   const value = useMemo(
     () => ({
       user,
       dealerStatus,
+      dealer,
       isAuthenticated: Boolean(user),
       isDealer: isDealerUser(user, dealerStatus),
       isLoading,
+      sessionError,
+      retrySession,
       logout,
       refreshUser,
     }),
-    [dealerStatus, isLoading, logout, refreshUser, user],
+    [dealer, dealerStatus, isLoading, logout, refreshUser, retrySession, sessionError, user],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

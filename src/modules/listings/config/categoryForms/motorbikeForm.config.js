@@ -33,7 +33,7 @@ export const motorbikeFormConfig = {
     { name: "exteriorColor", label: "Exterior Color", type: "colorSwatch", required: true, swatches: MOTORBIKE_COLOR_OPTIONS, span: 2 },
     { name: "mileage", label: "Mileage (Km)", type: "number", required: true, placeholder: "e.g. 4500" },
     { name: "title", label: "Listing Title", type: "text", required: true, span: 2, placeholder: "e.g. 2023 Ducati Panigale V4S" },
-    { name: "vinNumber", label: "VIN / Chassis Number", type: "vin", required: true, span: 2 },
+    { name: "vinNumber", label: "VIN / Chassis Number", type: "vin", span: 2 },
     { name: "registrationExpiry", label: "Registration Expiry", type: "date" },
     { name: "sellerName", label: "Seller Name", type: "text", required: true, placeholder: "e.g. Ahmed Al Rashid" },
     { name: "companyName", label: "Company Name", type: "text", placeholder: "e.g. Al Rashid Motors", dealerOnly: true },

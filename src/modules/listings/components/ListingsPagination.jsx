@@ -2,51 +2,18 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
-function getPageNumbers(currentPage, totalPages) {
-  // Always show first, last, current, and one neighbor on each side.
-  // Collapse gaps into "..." markers.
-  const pages = [];
-
-  const addPage = (p) => {
-    if (!pages.includes(p)) pages.push(p);
-  };
-
-  addPage(1);
-
-  for (let p = currentPage - 1; p <= currentPage + 1; p++) {
-    if (p > 1 && p < totalPages) addPage(p);
-  }
-
-  if (totalPages > 1) addPage(totalPages);
-
-  const withGaps = [];
-  let prev = null;
-
-  for (const p of pages.sort((a, b) => a - b)) {
-    if (prev !== null && p - prev > 1) {
-      withGaps.push("gap");
-    }
-    withGaps.push(p);
-    prev = p;
-  }
-
-  return withGaps;
-}
-
 export default function ListingsPagination({
   page = 1,
-  limit = 10,
+  limit,
   totalItems = 0,
   onPageChange,
 }) {
-  const totalPages = Math.max(1, Math.ceil(totalItems / limit));
-
   if (totalItems === 0) return null;
 
+  const totalPages = Math.ceil(totalItems / limit);
   const rangeStart = (page - 1) * limit + 1;
   const rangeEnd = Math.min(page * limit, totalItems);
-
-  const pageNumbers = getPageNumbers(page, totalPages);
+  const pageNumbers = Array.from({ length: totalPages }, (_, index) => index + 1);
 
   const goTo = (p) => {
     if (p < 1 || p > totalPages || p === page) return;
@@ -59,7 +26,7 @@ export default function ListingsPagination({
         Showing {rangeStart}–{rangeEnd} of {totalItems} listings
       </p>
 
-      <div className="flex items-center gap-1.5">
+      <nav aria-label="Listings pagination" className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           onClick={() => goTo(page - 1)}
@@ -70,29 +37,22 @@ export default function ListingsPagination({
           <ChevronLeft size={16} />
         </button>
 
-        {pageNumbers.map((p, i) =>
-          p === "gap" ? (
-            <span
-              key={`gap-${i}`}
-              className="flex h-8 w-8 items-center justify-center text-sm text-slate-400"
-            >
-              …
-            </span>
-          ) : (
-            <button
-              key={p}
-              type="button"
-              onClick={() => goTo(p)}
-              className={`flex h-8 w-8 items-center justify-center rounded-lg text-sm font-semibold transition ${
-                p === page
-                  ? "bg-blue-700 text-white"
-                  : "text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              {p}
-            </button>
-          )
-        )}
+        {pageNumbers.map((p) => (
+          <button
+            key={p}
+            type="button"
+            aria-label={`Page ${p}`}
+            aria-current={p === page ? "page" : undefined}
+            onClick={() => goTo(p)}
+            className={`flex h-8 min-w-8 items-center justify-center rounded-lg px-1 text-sm font-semibold transition ${
+              p === page
+                ? "bg-blue-700 text-white"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            {p}
+          </button>
+        ))}
 
         <button
           type="button"
@@ -103,7 +63,7 @@ export default function ListingsPagination({
         >
           <ChevronRight size={16} />
         </button>
-      </div>
+      </nav>
     </div>
   );
 }

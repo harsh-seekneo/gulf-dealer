@@ -14,8 +14,6 @@ import {
 
 import useAuth from "../../modules/auth/hooks/useAuth";
 import { useEffect, useState } from "react";
-import { subscriptionApi } from "../../modules/subscription/api/subscriptionApi";
-import { profileApi } from "../../modules/profile/api/profileApi";
 import { USER_APP_URL } from "../../config/env";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -75,35 +73,11 @@ const navItems = [
   },
 ];
 
-export default function DealerSidebar({ isOpen, onClose }) {
-  const { user, dealerStatus, isLoading, logout } = useAuth();
+export default function DealerSidebar({ isOpen, onClose, subscription }) {
+  const { user, dealer, dealerStatus, isLoading, logout } = useAuth();
 
-  const [subscription, setSubscription] = useState(null);
-  const [profile, setProfile] = useState(null);
-  const [profileLoading, setProfileLoading] = useState(true);
   const [logoError, setLogoError] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-
-  // -----------------------------------------
-  // Load Dealer Profile
-  // -----------------------------------------
-  useEffect(() => {
-    const loadProfile = async () => {
-      try {
-        setProfileLoading(true);
-
-        const data = await profileApi.getProfile();
-
-        setProfile(data);
-      } catch (err) {
-        console.error("Failed to load dealer profile:", err);
-      } finally {
-        setProfileLoading(false);
-      }
-    };
-
-    loadProfile();
-  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -111,29 +85,10 @@ export default function DealerSidebar({ isOpen, onClose }) {
   }, []);
 
   // -----------------------------------------
-  // Load Subscription
-  // -----------------------------------------
-  useEffect(() => {
-    const loadSubscription = async () => {
-      try {
-        const data = await subscriptionApi.getCurrentPlan();
-
-        setSubscription(data);
-      } catch (err) {
-        console.error("Failed to load subscription:", err);
-      }
-    };
-
-    loadSubscription();
-  }, []);
-
-  // -----------------------------------------
   // BUSINESS NAME
   // -----------------------------------------
-  // Profile API is the primary source because
-  // businessName is stored in dealer profile.
   const businessName =
-    profile?.businessName ||
+    dealer?.business?.name ||
     user?.businessName ||
     dealerStatus?.dealer?.businessName ||
     dealerStatus?.businessName ||
@@ -143,9 +98,7 @@ export default function DealerSidebar({ isOpen, onClose }) {
   // -----------------------------------------
   // DEALER LOGO
   // -----------------------------------------
-  // profileApi.updateLogo() uploads under the "logo" field,
-  // but getProfile() returns the stored URL as profile.logoUrl.
-  const dealerLogoUrl = profile?.logoUrl || null;
+  const dealerLogoUrl = dealer?.branding?.logoUrl || null;
 
   // Reset the "broken image" flag whenever the logo URL changes
   // (e.g. dealer uploads a new one and profile state updates).
@@ -258,7 +211,7 @@ export default function DealerSidebar({ isOpen, onClose }) {
             )}
           </div>
 
-          {isLoading || profileLoading ? (
+          {isLoading ? (
             <div className="space-y-1.5">
               <div className="h-3 w-28 animate-pulse rounded bg-white/10" />
               <div className="h-2.5 w-24 animate-pulse rounded bg-white/10" />

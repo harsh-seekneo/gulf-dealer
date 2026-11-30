@@ -42,7 +42,7 @@ const mergeField = (field, attributeMap) => {
   const nextField = {
     ...field,
     label: attribute.label || field.label,
-    required: Boolean(attribute.isRequired),
+    required: field.type !== "vin" && Boolean(attribute.isRequired),
   };
 
   if (!options.length) return nextField;

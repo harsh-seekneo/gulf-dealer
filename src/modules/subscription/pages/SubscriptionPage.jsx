@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import CurrentPlanBanner from "../components/CurrentPlanBanner";
 import BusinessShowcasePlans from "../components/BusinessShowcasePlans";
 import ComparePlansTable from "../components/ComparePlansTable";
 import { subscriptionApi } from "../api/subscriptionApi";
-import { getDealerStatusApi } from "../../dealer/api/dealerApi";
+import useAuth from "../../auth/hooks/useAuth";
 import ConfirmModal from "../../../components/ui/ConfirmModal";
 import {
   redirectToPaymentUrl,
@@ -684,12 +684,15 @@ function RenewalReviewModal({
 
 export default function SubscriptionPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const tapId = searchParams.get("tap_id");
+  const verifiedTapId = useRef(null);
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const [currentPlan, setCurrentPlan] = useState(null);
+  const currentPlan = useOutletContext();
+  const { dealer } = useAuth();
+  const dealerId = dealer?._id;
   const [plans, setPlans] = useState([]);
   const [addOnPlans, setAddOnPlans] = useState([]);
-  const [dealerId, setDealerId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [isSwitchingPlan, setIsSwitchingPlan] = useState(false);
@@ -705,53 +708,53 @@ export default function SubscriptionPage() {
   const [isLoadingRenewalReview, setIsLoadingRenewalReview] = useState(false);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    if (!tapId) {
+      loadData();
+    }
+  }, [tapId]);
 
   useEffect(() => {
-    const verifyPayment = async (tapId) => {
+    if (!tapId) {
+      verifiedTapId.current = null;
+      return;
+    }
+
+    if (verifiedTapId.current === tapId) return;
+    verifiedTapId.current = tapId;
+
+    const verifyPayment = async () => {
       try {
         const payment = await subscriptionApi.verifyTapPayment(tapId);
 
         if (payment.status !== "CAPTURED") {
           showToast(payment.failureReason || "Payment was not completed.", "error");
+          setSearchParams({}, { replace: true });
           return;
         }
 
         showToast("Subscription payment completed.", "success");
-        await loadData();
         navigate("/dashboard", { replace: true });
       } catch (error) {
         showToast(
           error.response?.data?.message || "Unable to verify payment",
           "error"
         );
+        setSearchParams({}, { replace: true });
       }
     };
 
-    const tapId = searchParams.get("tap_id");
-
-    if (tapId) {
-      void verifyPayment(tapId).finally(() => {
-        setSearchParams({});
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [navigate, searchParams, setSearchParams, showToast]);
+    void verifyPayment();
+  }, [navigate, setSearchParams, showToast, tapId]);
 
   const loadData = async () => {
     try {
-      const [current, available, status, addOns] = await Promise.all([
-        subscriptionApi.getCurrentPlan(),
+      const [available, addOns] = await Promise.all([
         subscriptionApi.getAvailablePlans(),
-        getDealerStatusApi(),
         subscriptionApi.getAddOnPlans().catch(() => []),
       ]);
 
-      setCurrentPlan(current || null);
       setPlans(available?.plans || []);
       setAddOnPlans(Array.isArray(addOns) ? addOns : []);
-      setDealerId(status?.dealer?._id || null);
     } catch (err) {
       console.error("Failed to load subscription:", err);
     } finally {
@@ -951,7 +954,6 @@ export default function SubscriptionPage() {
       }
 
       setSelectedPlan(null);
-      await loadData();
       navigate("/dashboard", { replace: true });
     } catch (err) {
       console.error(err);

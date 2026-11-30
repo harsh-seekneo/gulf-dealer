@@ -22,7 +22,7 @@ const apiClient = axios.create({
   },
 });
 
-export const refreshClient = axios.create({
+const refreshClient = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: API_WITH_CREDENTIALS,
   headers: {
@@ -30,66 +30,45 @@ export const refreshClient = axios.create({
   },
 });
 
-let isRefreshing = false;
-let refreshSubscribers = [];
-let sessionValidationPromise = null;
+let sessionRefreshPromise = null;
+let redirectingToLogin = false;
 
 const shouldSkipRefresh = (url = "") =>
   authSkipEndpoints.some((endpoint) => url.includes(endpoint));
 
-const addRefreshSubscriber = (callback) => {
-  refreshSubscribers.push(callback);
+export const isSessionRejected = (error) => {
+  const { status, data } = error.response || {};
+  return status === 401 || (status === 403 && [
+    "Invalid account type",
+    "Your account is inactive",
+    "Please verify your email before signing in",
+  ].includes(data?.message));
 };
 
-const notifyRefreshSubscribers = (token) => {
-  refreshSubscribers.forEach((callback) => callback(token));
-  refreshSubscribers = [];
-};
-
-const rejectRefreshSubscribers = (error) => {
-  refreshSubscribers.forEach((callback) => callback(null, error));
-  refreshSubscribers = [];
-};
-
-const redirectToLogin = () => {
-  removeAccessToken();
-  redirectToUserLogin();
-};
-
-const validateSessionBeforeRequest = async () => {
-  if (!sessionValidationPromise) {
-    sessionValidationPromise = refreshClient
+export const refreshSession = () => {
+  if (!sessionRefreshPromise) {
+    sessionRefreshPromise = refreshClient
       .post(API_ENDPOINTS.AUTH.REFRESH_TOKEN)
       .then((response) => {
-        const newAccessToken = response.data?.data?.accessToken;
+        const session = response.data?.data;
 
-        if (!newAccessToken) {
+        if (!session?.accessToken) {
           throw new Error("Access token missing after refresh");
         }
 
-        setAccessToken(newAccessToken);
-        return newAccessToken;
+        setAccessToken(session.accessToken);
+        return session;
       })
       .finally(() => {
-        sessionValidationPromise = null;
+        sessionRefreshPromise = null;
       });
   }
 
-  return sessionValidationPromise;
+  return sessionRefreshPromise;
 };
 
-apiClient.interceptors.request.use(async (config) => {
-  let accessToken = getAccessToken();
-
-  if (!shouldSkipRefresh(config.url)) {
-    try {
-      accessToken = await validateSessionBeforeRequest();
-    } catch (error) {
-      removeAccessToken();
-      redirectToUserLogin();
-      return Promise.reject(error);
-    }
-  }
+apiClient.interceptors.request.use((config) => {
+  const accessToken = getAccessToken();
 
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`;
@@ -112,51 +91,29 @@ apiClient.interceptors.response.use(
       !originalRequest ||
       status !== 401 ||
       originalRequest._retry ||
-      shouldSkipRefresh(originalRequest.url)
+      shouldSkipRefresh(originalRequest.url) ||
+      redirectingToLogin
     ) {
       return Promise.reject(error);
     }
 
     originalRequest._retry = true;
 
-    if (isRefreshing) {
-      return new Promise((resolve, reject) => {
-        addRefreshSubscriber((token, refreshError) => {
-          if (refreshError || !token) {
-            reject(refreshError || error);
-            return;
-          }
-
-          originalRequest.headers.Authorization = `Bearer ${token}`;
-          resolve(apiClient(originalRequest));
-        });
-      });
-    }
-
-    isRefreshing = true;
-
     try {
-      const refreshResponse = await refreshClient.post(
-        API_ENDPOINTS.AUTH.REFRESH_TOKEN,
-      );
-      const newAccessToken = refreshResponse.data?.data?.accessToken;
-
-      if (!newAccessToken) {
-        throw new Error("Access token missing after refresh");
+      const accessToken = getAccessToken();
+      if (!accessToken || originalRequest.headers.Authorization === `Bearer ${accessToken}`) {
+        await refreshSession();
       }
-
-      setAccessToken(newAccessToken);
-      notifyRefreshSubscribers(newAccessToken);
-      originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
 
       return apiClient(originalRequest);
     } catch (refreshError) {
-      rejectRefreshSubscribers(refreshError);
-      redirectToLogin();
+      if (isSessionRejected(refreshError) && !redirectingToLogin) {
+        redirectingToLogin = true;
+        removeAccessToken();
+        redirectToUserLogin();
+      }
 
       return Promise.reject(refreshError);
-    } finally {
-      isRefreshing = false;
     }
   },
 );

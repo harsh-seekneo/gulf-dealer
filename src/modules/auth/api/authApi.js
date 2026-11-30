@@ -1,26 +1,13 @@
 import { API_ENDPOINTS } from "../../../constant/apiEndpoints";
-import apiClient, { refreshClient } from "../../../services/apiClient";
-import { removeAccessToken, setAccessToken } from "../../../utils/tokenStorage";
+import apiClient from "../../../services/apiClient";
+import { removeAccessToken } from "../../../utils/tokenStorage";
 
 const readPayload = (response) => response.data?.data || response.data || {};
 
 export const getCurrentUserApi = async () => {
-     const response = await apiClient.get(API_ENDPOINTS.AUTH.ME);
-     const payload = readPayload(response);
-     return payload.user || payload;
-   };
-
-export const refreshTokenApi = async () => {
-  const response = await refreshClient.post(API_ENDPOINTS.AUTH.REFRESH_TOKEN);
+  const response = await apiClient.get(API_ENDPOINTS.AUTH.ME);
   const payload = readPayload(response);
-
-  if (!payload.accessToken) {
-    throw new Error("Access token not received");
-  }
-
-  setAccessToken(payload.accessToken);
-
-  return payload.accessToken;
+  return payload.user || payload;
 };
 
 export const logoutUserApi = async () => {

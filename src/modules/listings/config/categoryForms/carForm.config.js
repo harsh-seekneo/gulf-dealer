@@ -129,7 +129,7 @@ export const carFormConfig = {
     { name: "engineCapacity", label: "Engine Capacity (cc)", type: "text", placeholder: "e.g. 4600" },
     { name: "mileage", label: "Mileage (Km)", type: "number", required: true, placeholder: "e.g. 35" },
     { name: "title", label: "Vehicle Title", type: "text", required: true, span: 2, placeholder: "e.g. 2023 Toyota Land Cruiser GXR V8" },
-    { name: "vinNumber", label: "VIN Number", type: "vin", required: true, span: 2 },
+    { name: "vinNumber", label: "VIN Number", type: "vin", span: 2 },
     { name: "registrationExpiry", label: "Registration Expiry", type: "date" },
     { name: "companyName", label: "Company Name", type: "text", placeholder: "e.g. Al Rashid Motors", dealerOnly: true },
     { name: "mobileNumber", label: "Mobile Number", type: "phone", required: true, placeholder: "7767754397" },

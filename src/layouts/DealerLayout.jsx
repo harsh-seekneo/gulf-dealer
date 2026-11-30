@@ -22,12 +22,15 @@ const hasActiveDealerSubscription = (subscription) => {
 export default function DealerLayout() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { pathname } = location;
   const { showToast } = useToast();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [companyAddress, setCompanyAddress] = useState("");
-  const [subscriptionChecked, setSubscriptionChecked] = useState(false);
-  const [hasActiveSubscription, setHasActiveSubscription] = useState(true);
+  const [subscriptionCheck, setSubscriptionCheck] = useState(null);
   const toastShownRef = useRef(false);
+  const subscription = subscriptionCheck?.subscription ?? null;
+  const subscriptionChecked = subscriptionCheck?.pathname === pathname;
+  const hasActiveSubscription = hasActiveDealerSubscription(subscription);
 
   useEffect(() => {
     let isActive = true;
@@ -52,31 +55,23 @@ export default function DealerLayout() {
   useEffect(() => {
     let isActive = true;
 
-    setSubscriptionChecked(false);
     subscriptionApi
       .getCurrentPlan()
       .then((subscription) => {
-        if (!isActive) {
-          return;
+        if (isActive) {
+          setSubscriptionCheck({ pathname, subscription });
         }
-
-        setHasActiveSubscription(hasActiveDealerSubscription(subscription));
       })
       .catch(() => {
         if (isActive) {
-          setHasActiveSubscription(false);
-        }
-      })
-      .finally(() => {
-        if (isActive) {
-          setSubscriptionChecked(true);
+          setSubscriptionCheck({ pathname, subscription: null });
         }
       });
 
     return () => {
       isActive = false;
     };
-  }, [location.pathname]);
+  }, [pathname]);
 
   useEffect(() => {
     if (!subscriptionChecked || hasActiveSubscription) {
@@ -112,11 +107,19 @@ export default function DealerLayout() {
 
   return (
     <div className="flex min-h-screen items-start bg-slate-50">
-      <DealerSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <DealerSidebar
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        subscription={subscription}
+      />
       <div className="flex min-h-screen flex-1 flex-col overflow-x-hidden">
         <DealerTopbar onMenuClick={() => setSidebarOpen(true)} />
         <main className="flex-1 p-4 sm:p-6">
-          {!subscriptionChecked || subscriptionLocked ? <PageLoader /> : <Outlet />}
+          {!subscriptionChecked || subscriptionLocked ? (
+            <PageLoader />
+          ) : (
+            <Outlet context={subscription} />
+          )}
         </main>
         {companyAddress ? (
           <footer className="border-t border-slate-200 bg-white px-4 py-3 text-xs font-medium text-slate-500 sm:px-6">

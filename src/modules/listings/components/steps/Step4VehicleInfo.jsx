@@ -206,7 +206,8 @@ const Step4VehicleInfo = ({ useWizardHook = useBulkVehicleWizard }) => {
       }
     });
 
-    if (form.vinNumber && String(form.vinNumber).trim().length !== 17) {
+    const vinNumber = String(form.vinNumber ?? "").trim();
+    if (vinNumber && vinNumber.length !== 17) {
       nextErrors.vinNumber = "VIN number must be exactly 17 characters";
     }
     if (form.brand === OTHER_OPTION_VALUE && !String(form.brandOther || "").trim()) {

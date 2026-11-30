@@ -1,6 +1,6 @@
 //[DEALER] /Users/personal/Desktop/gulf--dealer/gulf-dealer/src/modules/listings/pages/ListingsPage.jsx
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search, Plus } from "lucide-react";
 import { getDealerStatusApi } from "../../dealer/api/dealerApi";
 import { useNavigate } from "react-router-dom";
@@ -29,9 +29,13 @@ const SELLER_FILTERS = [
   { key: "dealer", label: "Dealers" },
 ];
 
-function isEnded(label) {
-  return Boolean(label) && /expired/i.test(label);
-}
+const LISTINGS_PER_PAGE = 15;
+const EMPTY_PAGINATION = {
+  page: 1,
+  limit: LISTINGS_PER_PAGE,
+  totalItems: 0,
+  totalPages: 0,
+};
 
 function getDeleteListingMessage(listing) {
   const title = listing?.title || listing?.vehicleInfo?.title || "this listing";
@@ -78,6 +82,7 @@ export default function ListingsPage() {
   const [activeTab, setActiveTab] = useState("all");
   const [sellerFilter, setSellerFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [vehicles, setVehicles] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -91,9 +96,11 @@ export default function ListingsPage() {
   const [statusCounts, setStatusCounts] = useState({});
   const [quickViewVehicle, setQuickViewVehicle] = useState(null);
   const [page, setPage] = useState(1);
-  const [pagination, setPagination] = useState({ page: 1, limit: 10, totalItems: 0, totalPages: 0 });
+  const [pagination, setPagination] = useState(EMPTY_PAGINATION);
+  const listingRequest = useRef(0);
 
   const loadVehicles = async () => {
+    const request = ++listingRequest.current;
     setLoading(true);
 
     try {
@@ -104,25 +111,22 @@ export default function ListingsPage() {
       const data = await listingsApi.getAll({
         status: selectedTab?.status,
         sellerType: sellerFilter,
-        search: search || undefined,
+        search: appliedSearch || undefined,
+        excludeExpired: activeTab === "active" ? true : undefined,
         page,
+        limit: LISTINGS_PER_PAGE,
       });
 
-      let items = data.items || [];
-      let paginationData = data.pagination || { page: 1, limit: 10, totalItems: 0, totalPages: 0 };
+      if (request !== listingRequest.current) return;
 
-      // Active tab only shows vehicles that haven't ended yet — keep the
-      // list, count, and pagination consistent with that filter.
-      if (activeTab === "active") {
-        items = items.filter((item) => !isEnded(item.daysLabel));
-        paginationData = {
-          ...paginationData,
-          totalItems: items.length,
-          totalPages: 1,
-        };
+      const paginationData = data.pagination || EMPTY_PAGINATION;
+      const lastPage = Math.max(1, paginationData.totalPages);
+      if (page > lastPage) {
+        setPage(lastPage);
+        return;
       }
 
-      const mappedVehicles = items.map((listing) => ({
+      const mappedVehicles = (data.items || []).map((listing) => ({
         ...listing,
 
         title: listing.vehicleInfo?.title,
@@ -142,11 +146,13 @@ export default function ListingsPage() {
       setTotalCount(paginationData.totalItems || 0);
       setPagination(paginationData);
     } catch (err) {
+      if (request !== listingRequest.current) return;
       console.error("Failed to load listings:", err);
       setVehicles([]);
       setTotalCount(0);
+      setPagination(EMPTY_PAGINATION);
     } finally {
-      setLoading(false);
+      if (request === listingRequest.current) setLoading(false);
     }
   };
 
@@ -154,26 +160,10 @@ export default function ListingsPage() {
     try {
       const results = await Promise.all(
         LISTING_TABS.map(async (tab) => {
-          if (tab.key === "active") {
-            // Active count must exclude ended listings, so fetch the full
-            // active list and count client-side rather than trusting the
-            // backend's raw "active" totalItems.
-            const data = await listingsApi.getAll({
-              status: tab.status,
-              sellerType: sellerFilter,
-              limit: 1000,
-            });
-
-            const items = (data.items || []).filter(
-              (item) => !isEnded(item.daysLabel)
-            );
-
-            return { key: tab.key, count: items.length };
-          }
-
           const data = await listingsApi.getAll({
             status: tab.status,
             sellerType: sellerFilter,
+            excludeExpired: tab.key === "active" ? true : undefined,
             limit: 1,
           });
           return { key: tab.key, count: data.pagination?.totalItems || 0 };
@@ -192,26 +182,25 @@ export default function ListingsPage() {
   };
 
   useEffect(() => {
-    setPage(1);
+    loadVehicles();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, sellerFilter, search]);
+  }, [activeTab, sellerFilter, appliedSearch, page]);
 
   useEffect(() => {
-    loadVehicles();
     loadStatusCounts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, sellerFilter, page]);
+  }, [sellerFilter]);
 
   useEffect(() => {
+    if (search === appliedSearch) return;
+
     const timer = setTimeout(() => {
       setPage(1);
-      loadVehicles();
+      setAppliedSearch(search);
     }, 500);
 
     return () => clearTimeout(timer);
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search]);
+  }, [search, appliedSearch]);
 
   const handleDelete = (vehicle) => {
     setDeleteVehicle(vehicle);
@@ -344,7 +333,10 @@ export default function ListingsPage() {
 
       <ListingsTabs
         activeTab={activeTab}
-        onChange={setActiveTab}
+        onChange={(tab) => {
+          setActiveTab(tab);
+          setPage(1);
+        }}
         statusCounts={statusCounts}
       />
 
@@ -353,7 +345,10 @@ export default function ListingsPage() {
           <button
             key={filter.key}
             type="button"
-            onClick={() => setSellerFilter(filter.key)}
+            onClick={() => {
+              setSellerFilter(filter.key);
+              setPage(1);
+            }}
             className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
               sellerFilter === filter.key
                 ? "bg-slate-900 text-white"
@@ -377,7 +372,16 @@ export default function ListingsPage() {
             placeholder="Search vehicles by name, make, model..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && loadVehicles()}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                if (search === appliedSearch && page === 1) {
+                  loadVehicles();
+                } else {
+                  setPage(1);
+                  setAppliedSearch(search);
+                }
+              }
+            }}
             className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none focus:border-blue-400"
           />
         </div>
