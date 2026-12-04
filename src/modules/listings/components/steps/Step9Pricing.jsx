@@ -158,6 +158,7 @@ const Step9Pricing = ({ useWizardHook = useBulkVehicleWizard }) => {
                     <button
                       key={key}
                       type="button"
+                      aria-pressed={isSelected}
                       onClick={() => handleRentalPeriodToggle(key)}
                       className={`rounded-lg border px-3 py-2 text-sm font-semibold transition ${
                         isSelected

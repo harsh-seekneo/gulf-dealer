@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate, useMatch } from "react-router-dom";
 import DealerSidebar from "../components/layout/DealerSidebar";
 import DealerTopbar from "../components/layout/DealerTopbar";
 import PageLoader from "../components/ui/PageLoader";
@@ -20,6 +20,7 @@ const hasActiveDealerSubscription = (subscription) => {
 };
 
 export default function DealerLayout() {
+  const guidedListing = Boolean(useMatch("/listings/add-vehicle"));
   const location = useLocation();
   const navigate = useNavigate();
   const { pathname } = location;
@@ -112,16 +113,16 @@ export default function DealerLayout() {
         onClose={() => setSidebarOpen(false)}
         subscription={subscription}
       />
-      <div className="flex min-h-screen flex-1 flex-col overflow-x-hidden">
+      <div className={guidedListing ? "flex h-dvh min-w-0 flex-1 flex-col overflow-hidden" : "flex min-h-screen flex-1 flex-col overflow-x-hidden"}>
         <DealerTopbar onMenuClick={() => setSidebarOpen(true)} />
-        <main className="flex-1 p-4 sm:p-6">
+        <main className={guidedListing ? "min-h-0 min-w-0 flex-1 overflow-hidden bg-[#eef0fc] p-2 sm:p-4" : "flex-1 p-4 sm:p-6"}>
           {!subscriptionChecked || subscriptionLocked ? (
             <PageLoader />
           ) : (
             <Outlet context={subscription} />
           )}
         </main>
-        {companyAddress ? (
+        {companyAddress && !guidedListing ? (
           <footer className="border-t border-slate-200 bg-white px-4 py-3 text-xs font-medium text-slate-500 sm:px-6">
             {companyAddress}
           </footer>

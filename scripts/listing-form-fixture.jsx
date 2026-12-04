@@ -2,11 +2,11 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import axios from "axios";
-import { MemoryRouter, Routes, Route, Link, useLocation } from "react-router-dom";
+import { createMemoryRouter, Outlet, RouterProvider, Link, useLocation } from "react-router-dom";
 import { AuthContext } from "../src/modules/auth/context/authContextCore";
 import { ToastProvider } from "../src/context/ToastContext";
 import AddVehiclePage from "../src/modules/listings/pages/AddVehiclePage";
-import api, { refreshClient } from "../src/services/apiClient";
+import api from "../src/services/apiClient";
 import "../src/index.css";
 const category = { _id: "car", name: "Cars", parentCategory: "VEHICLE", vehicleFormType: "CAR" };
 let listing = { _id: "fixture-listing", listingId: "QA-1", category, listingType: "SALE", condition: "USED", status: "DRAFT", isBulkListing: true, listingSource: "DEALER_BUSINESS", subscriptionUsed: "qa-plan", planLimitsSnapshot: { maxPhotosSnapshot: 3, maxVideosSnapshot: 0 }, vehicleInfo: { title: "2024 Toyota Corolla", brand: "toyota", catalogModel: "corolla", manufacturingYear: 2024, bodyType: "sedan", fuelType: "Petrol", transmission: "Automatic", engineCapacity: "2000", mileage: 5000, exteriorColor: "white", vinNumber: "JTDBR32E720123456", description: "A well maintained vehicle.", mobileNumber: "+973 36001234", whatsappNumber: "+973 36001234", contactEmail: "qa@example.com" }, specs: { seats: "5", numberOfCylinders: "4" }, features: { comfort: ["Air Conditioning", "Bluetooth"] }, location: { country: "Bahrain", governorate: "Capital Governorate", city: "Manama" }, pricing: { price: 5000, currency: "BHD" }, media: { featuredImage: { key: "fixture.jpg", url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='240'%3E%3Crect width='400' height='240' fill='%230d9488'/%3E%3C/svg%3E" }, images: [] } };
@@ -17,7 +17,6 @@ const emptyForm = { status: "DRAFT", currentStep: 1, isBulkListing: true, listin
 const requests = [];
 axios.defaults.adapter = async (config) => { requests.push({ method: config.method, url: config.url }); return response(config, {}); };
 const response = (config, data) => ({ data: { data }, status: 200, statusText: "OK", headers: {}, config });
-refreshClient.defaults.adapter = async (config) => response(config, { accessToken: "local-fixture" });
 api.defaults.adapter = async (config) => {
   requests.push({ method: config.method, url: config.url, data: config.data });
   const url = config.url;
@@ -52,4 +51,25 @@ function FixtureNavigation() {
   const location = useLocation();
   return <aside className="mt-6 flex flex-wrap gap-4 text-sm"><Link to="/vehicles">Leave form</Link><Link to="/listings/add-vehicle?subscriptionId=qa-plan">New form</Link><Link to="/listings/add-vehicle?subscriptionId=qa-plan&listingId=fixture-listing">Open saved draft</Link><output data-testid="fixture-location">{location.pathname}{location.search}</output></aside>;
 }
-createRoot(document.getElementById("root")).render(<React.StrictMode><MemoryRouter initialEntries={[fresh ? "/listings/add-vehicle?subscriptionId=qa-plan" : "/listings/add-vehicle?subscriptionId=qa-plan&listingId=fixture-listing"]}><AuthContext.Provider value={{ user: { fullName: "QA Dealer", dealerProfile: { businessName: "QA Motors" }, countryIso: "BH", countryCode: "+973", phone: "36001234", email: "qa@example.com" } }}><ToastProvider><main className="min-h-screen bg-slate-50 p-4 sm:p-8"><Routes><Route path="/listings/add-vehicle" element={<AddVehiclePage />} /><Route path="/vehicles" element={<h1>My Listings</h1>} /><Route path="/vehicles/:id" element={<h1>Listing details</h1>} /></Routes><RequestLog /><FixtureNavigation /></main></ToastProvider></AuthContext.Provider></MemoryRouter></React.StrictMode>);
+function FixtureLayout() {
+  return (
+    <AuthContext.Provider value={{ user: { fullName: "QA Dealer", dealerProfile: { businessName: "QA Motors" }, countryIso: "BH", countryCode: "+973", phone: "36001234", email: "qa@example.com" } }}>
+      <ToastProvider>
+        <main className="h-dvh bg-slate-50 p-4 sm:p-8">
+          <Outlet />
+          <RequestLog />
+          <FixtureNavigation />
+        </main>
+      </ToastProvider>
+    </AuthContext.Provider>
+  );
+}
+
+const routes = [{ element: <FixtureLayout />, children: [
+  { path: "/listings/add-vehicle", element: <AddVehiclePage /> },
+  { path: "/vehicles", element: <h1>My Listings</h1> },
+  { path: "/vehicles/:id", element: <h1>Listing details</h1> },
+] }];
+const initialEntry = fresh ? "/listings/add-vehicle?subscriptionId=qa-plan" : "/listings/add-vehicle?subscriptionId=qa-plan&listingId=fixture-listing";
+const router = createMemoryRouter(routes, { initialEntries: [initialEntry] });
+createRoot(document.getElementById("root")).render(<React.StrictMode><RouterProvider router={router} /></React.StrictMode>);

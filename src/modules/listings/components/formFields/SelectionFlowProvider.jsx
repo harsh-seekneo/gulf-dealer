@@ -2,6 +2,9 @@ import { Children, createContext, useCallback, useContext, useEffect, useId, use
 import { createPortal } from "react-dom";
 import { ArrowLeft, Check, ChevronDown, ListChecks, Loader2, Search, X } from "lucide-react";
 
+import WizardSelect from "../dealerWizard/WizardSelect";
+import { useWizardView } from "../dealerWizard/wizardView";
+
 const SelectionContext = createContext(null);
 
 const OptionLogo = ({ src, label, small = false }) => (
@@ -11,8 +14,9 @@ const OptionLogo = ({ src, label, small = false }) => (
   </span>
 );
 
-export const ModalSelect = ({ children, value, onChange, disabled, className, label = "Select an option", fallback, loading = false, ...props }) => {
+export const ModalSelect = ({ children, value, onChange, disabled, className, label = "Select an option", fallback, loading = false, brandSearchCategory, ...props }) => {
   const flow = useContext(SelectionContext);
+  const view = useWizardView();
   const id = useId();
   const ref = useRef(null);
   const options = Children.toArray(children).filter((child) => child?.props && String(child.props.value ?? "") !== "").map((child) => ({ value: String(child.props.value), label: child.props.children, disabled: child.props.disabled, logo: child.props["data-logo"] }));
@@ -23,6 +27,8 @@ export const ModalSelect = ({ children, value, onChange, disabled, className, la
   });
   const unregister = flow?.unregister;
   useEffect(() => () => unregister?.(id), [unregister, id]);
+  if (view) return <WizardSelect options={options} label={label} value={value} disabled={disabled} loading={loading} onChange={onChange}
+    brandSearchCategory={brandSearchCategory} onAdvance={view.advance} />;
   if (!flow) return fallback || <select {...props} value={value} onChange={onChange} disabled={disabled} className={className}>{children}</select>;
   const selected = options.find((item) => item.value === String(value ?? ""));
   return <button ref={ref} type="button" data-listing-select={id} {...props} aria-label={label} aria-haspopup="dialog" onClick={() => flow.open(id)} disabled={disabled} className={`${className} flex items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:bg-slate-100`}>

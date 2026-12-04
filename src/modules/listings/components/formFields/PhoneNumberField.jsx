@@ -122,6 +122,7 @@ const PhoneNumberField = ({
                 <button
                   key={`${country.iso2}-${country.dial}`}
                   type="button"
+                  aria-pressed={country.iso2 === selectedCountry.iso2 && country.dial === selectedCountry.dial}
                   onClick={() => {
                     setSelectedIso(country.iso2);
                     updateValue(country.dial, parsed.phone);

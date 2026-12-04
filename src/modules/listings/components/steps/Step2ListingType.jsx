@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Tag, RefreshCw } from "lucide-react";
 
 import { useListingFormState } from "../../hooks/useListingFormState";
+import { useWizardView } from "../dealerWizard/wizardView";
 import { useBulkVehicleWizard } from "../../context/BulkVehicleWizardContext";
 import WizardFooterNav from "../WizardFooterNav";
 import { scrollElementIntoWizardView } from "../../utils/wizardScroll";
@@ -57,6 +58,8 @@ const conditionOptionsByFormType = {
 };
 
 const Step2ListingType = ({ useWizardHook = useBulkVehicleWizard }) => {
+  const view = useWizardView();
+  const [typeExpanded, setTypeExpanded] = useState(false);
   const { listing, isSaving, saveStep, goPrevious, saveDraft, singlePage, updateListingPreview } =
     useWizardHook();
 
@@ -120,6 +123,35 @@ const Step2ListingType = ({ useWizardHook = useBulkVehicleWizard }) => {
       condition: requiresCondition ? condition : undefined,
     });
   };
+
+  if (view) return <div className="space-y-2.5">
+    <h3 className="text-sm font-bold">Listing Type</h3>
+    <div className="grid grid-flow-col auto-cols-fr gap-1.5">
+      {(listingType && !typeExpanded && requiresCondition ? activeListingTypeOptions.filter((option) => option.value === listingType) : activeListingTypeOptions).map((option) => (
+        <button type="button" key={option.value} aria-pressed={listingType === option.value}
+          className="trial-listing-type flex min-h-10 items-center justify-center gap-1.5 rounded-lg border px-1.5"
+          onClick={() => {
+            if (listingType === option.value && requiresCondition && !typeExpanded) { setTypeExpanded(true); return; }
+            handleSelectListingType(option.value);
+            setTypeExpanded(false);
+            if (!requiresCondition || condition) view.begin();
+          }}>
+          <option.icon size={14} aria-hidden="true" /> {option.label}
+        </button>
+      ))}
+    </div>
+    {requiresCondition && listingType && <div>
+      <h3 className="mb-2 text-sm font-bold">Vehicle Condition</h3>
+      <div className="grid grid-cols-2 gap-1.5">{activeConditionOptions.map((option) => (
+        <button type="button" key={option.value} aria-pressed={condition === option.value}
+          onClick={() => { handleSelectCondition(option.value); view.begin(); }}
+          className="trial-listing-condition min-h-10 rounded-lg border px-1.5">
+          {option.label}
+        </button>
+      ))}</div>
+    </div>}
+    <WizardFooterNav onNext={handleNext} />
+  </div>;
 
   return (
     <div>

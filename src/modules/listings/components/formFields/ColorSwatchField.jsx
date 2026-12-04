@@ -1,4 +1,9 @@
+import DealerOptionPicker from "../dealerWizard/DealerOptionPicker";
+import { wizardSwatch } from "../dealerWizard/wizardAssets";
+import { useWizardView } from "../dealerWizard/wizardView";
+
 const ColorSwatchField = ({ value, onChange, swatches, error }) => {
+  const view = useWizardView();
   const hexLabelMap = {
     "#ffffff": "White",
     "#0f172a": "Black",
@@ -93,6 +98,11 @@ const ColorSwatchField = ({ value, onChange, swatches, error }) => {
       "#e5e7eb"
     );
   };
+
+  if (view) return <DealerOptionPicker label="Colour" value={value} variant="colors" options={swatches.map((swatch) => {
+    const label = getSwatchLabel(swatch);
+    return { value: label, label, swatch: wizardSwatch(label, getSwatchColor(swatch)) };
+  })} onPick={(item) => { onChange(item.value); view.advance(); }} />;
 
   return (
     <div className={`flex min-h-11 flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 ${error ? "ring-2 ring-red-400 ring-offset-1" : ""}`}>

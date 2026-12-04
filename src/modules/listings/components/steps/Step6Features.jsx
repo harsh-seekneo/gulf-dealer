@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 
 import { useListingFormState } from "../../hooks/useListingFormState";
+import DealerOptionPicker from "../dealerWizard/DealerOptionPicker";
+import { resolveFeatureIcon } from "../dealerWizard/featureIcons";
+import { useWizardView } from "../dealerWizard/wizardView";
 import { useBulkVehicleWizard } from "../../context/BulkVehicleWizardContext";
 import { carFormConfig } from "../../config/categoryForms/carForm.config";
 import { commercialFormConfig } from "../../config/categoryForms/commercialForm.config";
@@ -26,6 +29,7 @@ const configByFormType = {
 };
 
 const Step6Features = ({ useWizardHook = useBulkVehicleWizard }) => {
+  const view = useWizardView();
   const { listing, isSaving, saveStep, goPrevious, saveDraft } =
     useWizardHook();
 
@@ -100,10 +104,10 @@ const Step6Features = ({ useWizardHook = useBulkVehicleWizard }) => {
 
   return (
     <div>
-      <h2 className="text-lg font-bold text-slate-950">
+      <h2 hidden={Boolean(view)} className="text-lg font-bold text-slate-950">
         {isSpecialNumber ? "Plate Features" : "Vehicle Features"}
       </h2>
-      <p className="mt-1 text-sm text-slate-500">
+      <p hidden={Boolean(view)} className="mt-1 text-sm text-slate-500">
         {isSpecialNumber
           ? "Select all features that apply to this plate."
           : "Select all features included with your vehicle."}
@@ -118,14 +122,19 @@ const Step6Features = ({ useWizardHook = useBulkVehicleWizard }) => {
       ) : (
         <div className="mt-5 space-y-3">
           {featureGroups.map((group, index) => (
-            <div key={group.key}>
-              <CollapsibleFeatureGroup
+            <div key={group.key} {...view?.field("features." + group.key, group.label, 6, errors[group.key])}>
+              {view ? <DealerOptionPicker label={group.label} multiple value={selected[group.key]}
+                options={group.options.map((item) => {
+                  const value = typeof item === "object" ? item.value : item;
+                  const label = typeof item === "object" ? item.label : item;
+                  return { value, label, Icon: resolveFeatureIcon(value, label) };
+                })} onPick={(item) => toggleFeature(group.key, item.value)} /> : <CollapsibleFeatureGroup
                 title={group.required ? `${group.label} *` : group.label}
                 options={group.options}
                 selectedValues={selected[group.key]}
                 onToggle={(option) => toggleFeature(group.key, option)}
                 defaultOpen={index === 0}
-              />
+              />}
               {errors[group.key] ? (
                 <p className="mt-1 text-xs font-medium text-red-600">{errors[group.key]}</p>
               ) : null}

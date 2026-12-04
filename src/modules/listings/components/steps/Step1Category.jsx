@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useBulkVehicleWizard } from "../../context/BulkVehicleWizardContext";
 import { getCategoryOptionsApi } from "../../api/catalogApi";
+import DealerCategoryGrid from "../dealerWizard/DealerCategoryGrid";
+import { useWizardView } from "../dealerWizard/wizardView";
 import CategoryIcon from "../CategoryIcon";
 import WizardFooterNav from "../WizardFooterNav";
 import { scrollElementIntoWizardView } from "../../utils/wizardScroll";
@@ -115,6 +117,7 @@ const sortCategoriesByCanonicalOrder = (categories = []) =>
   });
 
 const Step1Category = ({ useWizardHook = useBulkVehicleWizard }) => {
+  const view = useWizardView();
   const st = (value) => value;
   const {
     listing,
@@ -285,6 +288,11 @@ const Step1Category = ({ useWizardHook = useBulkVehicleWizard }) => {
   }
 
   const sortedCategories = sortCategoriesByCanonicalOrder(categories);
+  if (view) return <>
+    <DealerCategoryGrid categories={sortedCategories} selectedId={selectedCategoryId} onSelect={handleSelect}
+      renderType={view.renderType} getLabel={getCategoryDisplayLabel} />
+    <WizardFooterNav onNext={handleNext} />
+  </>;
 
   return (
     <div className="flex min-h-full w-full min-w-0 flex-col px-3 pb-4 sm:px-5 md:px-6 lg:px-0">

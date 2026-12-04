@@ -12,6 +12,7 @@ import { motorbikeFormConfig } from "../../config/categoryForms/motorbikeForm.co
 import { buggyFormConfig } from "../../config/categoryForms/buggyForm.config";
 import { caravanFormConfig } from "../../config/categoryForms/caravanForm.config";
 import { specialNumberFormConfig } from "../../config/categoryForms/specialNumberForm.config";
+import { useWizardView, fieldTabId } from "../dealerWizard/wizardView";
 import DynamicField from "../formFields/DynamicField";
 import FormField from "../FormField";
 import WizardFooterNav from "../WizardFooterNav";
@@ -51,6 +52,7 @@ const getInfoTitle = (formType, config) => {
 };
 
 const Step4VehicleInfo = ({ useWizardHook = useBulkVehicleWizard }) => {
+  const view = useWizardView();
   const { listing, isSaving, saveStep, goPrevious, saveDraft, singlePage, updateListingPreview } =
     useWizardHook();
   const { user } = useAuth();
@@ -117,6 +119,34 @@ const Step4VehicleInfo = ({ useWizardHook = useBulkVehicleWizard }) => {
 
   const [form, setForm] = useListingFormState("Step4VehicleInfo.jsx:form", buildInitialForm);
   const [errors, setErrors] = useState({});
+
+  const suggestListingCopy = () => {
+    const brand = form.brandOther || view?.labelFor("brand") || existingInfo.brand?.name;
+    const model = form.catalogModelOther || view?.labelFor("catalogModel") || existingInfo.catalogModel?.name;
+    const identity = [brand, model, form.variantOther || form.variantTrim, form.manufacturingYear].filter(Boolean);
+    const title = formType === "SPECIAL_NUMBER"
+      ? [form.registrationCountry, form.plateCategory, "Plate", form.numberPattern].filter(Boolean).join(" ")
+      : (identity.length ? identity.join(" ") : [view?.labelFor("bodyType"), config.label].filter(Boolean).join(" "));
+    const specs = [
+      ["Condition", listing.condition === "NEW" ? "New" : listing.condition === "USED" ? "Used" : ""],
+      ["Fuel", view?.labelFor("fuelType") || form.fuelType],
+      ["Transmission", view?.labelFor("transmission") || form.transmission],
+      ["Exterior", form.exteriorColor],
+      ["Mileage", form.mileage !== "" && form.mileage != null && !form.mileageNotApplicable
+        ? Number(form.mileage).toLocaleString() + (form.mileageMetric === "ENGINE_HOURS" ? " engine hours" : " km") : ""],
+    ].filter(([, value]) => Boolean(value));
+    const text = (form.title || title) + (listing.listingType === "RENT" ? " for rent." : " for sale.");
+    return { title, description: [text, ...specs.map(([key, value]) => key + ": " + value)].join("\n") };
+  };
+  const copyIsActive = view?.active === "copy";
+  useEffect(() => {
+    if (!copyIsActive || (form.title && form.description)) return;
+    const suggested = suggestListingCopy();
+    setForm((current) => ({ ...current, title: current.title || suggested.title, description: current.description || suggested.description }));
+    // Autofill on entering the copy tab so that manual edits remain authoritative.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [copyIsActive]);
+
   const fieldRefs = useRef({});
   const hasFuelType = String(form?.fuelType || "").trim() !== "";
   const isElectric = isElectricFuel(form?.fuelType);
@@ -281,11 +311,17 @@ const Step4VehicleInfo = ({ useWizardHook = useBulkVehicleWizard }) => {
 
   return (
     <div>
-      <h2 className="text-lg font-bold text-slate-950">{infoTitle}</h2>
-      <p className="mt-1 text-sm text-slate-500">
+      <h2 hidden={Boolean(view)} className="text-lg font-bold text-slate-950">{infoTitle}</h2>
+      <p hidden={Boolean(view)} className="mt-1 text-sm text-slate-500">
         Provide accurate details to attract buyers.
       </p>
 
+      {copyIsActive && <button type="button" className="text-sm font-semibold text-blue-700" onClick={() => {
+        view.markDirty();
+        const suggested = suggestListingCopy();
+        setForm((current) => ({ ...current, ...suggested }));
+        setErrors((current) => ({ ...current, title: "", description: "" }));
+      }}>Regenerate from vehicle details</button>}
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         {activeVehicleInfoFields.map((field) => {
           const renderField =
@@ -295,6 +331,8 @@ const Step4VehicleInfo = ({ useWizardHook = useBulkVehicleWizard }) => {
           return (
             <div
               key={field.name}
+              {...view?.field(fieldTabId(field.name), field.label, 4, errors[field.name] || errors[{ brand: "brandOther", catalogModel: "catalogModelOther", variantTrim: "variantOther" }[field.name]],
+                isRequiredField(field) && !form[field.name])}
               ref={(node) => {
                 fieldRefs.current[field.name] = node;
               }}
@@ -302,6 +340,7 @@ const Step4VehicleInfo = ({ useWizardHook = useBulkVehicleWizard }) => {
             >
               {field.type === "toggleSwitch" ? (
                 <>
+                  {view && <p className="trial-field-label mb-2 font-semibold">{field.label}</p>}
                   <DynamicField
                     field={renderField}
                     value={form[field.name]}
@@ -368,7 +407,7 @@ const Step4VehicleInfo = ({ useWizardHook = useBulkVehicleWizard }) => {
         })}
       </div>
 
-      {formType === "SPECIAL_NUMBER" && (
+      {formType === "SPECIAL_NUMBER" && (!view || view.active === "copy") && (
         <div className="mt-5">
           <PlateSummary vehicleInfo={form} />
         </div>

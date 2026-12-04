@@ -11,6 +11,7 @@ import { motorbikeFormConfig } from "../../config/categoryForms/motorbikeForm.co
 import { buggyFormConfig } from "../../config/categoryForms/buggyForm.config";
 import { caravanFormConfig } from "../../config/categoryForms/caravanForm.config";
 import { specialNumberFormConfig } from "../../config/categoryForms/specialNumberForm.config";
+import { useWizardView, fieldTabId } from "../dealerWizard/wizardView";
 import DynamicField from "../formFields/DynamicField";
 import WizardFooterNav from "../WizardFooterNav";
 import { scrollFirstWizardError } from "../../utils/wizardScroll";
@@ -34,6 +35,7 @@ const isElectricFuel = (value) =>
   String(value || "").trim().toLowerCase() === ELECTRIC_OPTION;
 
 const Step5Specs = ({ useWizardHook = useBulkVehicleWizard }) => {
+  const view = useWizardView();
   const { listing, isSaving, saveStep, goPrevious, saveDraft, singlePage } =
     useWizardHook();
 
@@ -140,10 +142,10 @@ const Step5Specs = ({ useWizardHook = useBulkVehicleWizard }) => {
 
   return (
     <div>
-      <h2 className="text-lg font-bold text-slate-950">
+      <h2 hidden={Boolean(view)} className="text-lg font-bold text-slate-950">
         {config.engineSectionTitle || `${config.label} Specifications`}
       </h2>
-      <p className="mt-1 text-sm text-slate-500">
+      <p hidden={Boolean(view)} className="mt-1 text-sm text-slate-500">
         {config.engineSectionDescription || "Add technical details to help buyers make an informed decision."}
       </p>
 
@@ -154,15 +156,17 @@ const Step5Specs = ({ useWizardHook = useBulkVehicleWizard }) => {
           return (
             <div
               key={field.name}
+              {...view?.field(fieldTabId(field.name), field.label, 5, errors[field.name],
+                isRequiredField(field) && field.type !== "toggleSwitch" && (form[field.name] === "" || form[field.name] == null))}
               ref={(node) => {
                 fieldRefs.current[field.name] = node;
               }}
               className={isFullWidth ? "sm:col-span-2" : ""}
             >
               {field.type !== "toggleSwitch" && (
-                
+
                 <FormField label={field.label} required={isRequiredField(field)} error={errors[field.name]}>
-             
+
               <DynamicField
                 field={field}
                 value={form[field.name]}
@@ -175,6 +179,7 @@ const Step5Specs = ({ useWizardHook = useBulkVehicleWizard }) => {
                )}
                {field.type === "toggleSwitch" &&(
                 <>
+                  {view && <p className="trial-field-label mb-2 font-semibold">{field.label}</p>}
                <DynamicField
                 field={field}
                 value={form[field.name]}
@@ -190,7 +195,7 @@ const Step5Specs = ({ useWizardHook = useBulkVehicleWizard }) => {
               )}
 </>
                )}
-            
+
             </div>
           );
         })}

@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Route, Navigate } from "react-router-dom";
 import DealerLayout from "../layouts/DealerLayout";
 import ProtectedRoute from "../routes/ProtectedRoute";
 
@@ -15,9 +15,8 @@ import NotificationsPage from "../modules/notifications/pages/NotificationsPage"
 import AddVehiclePage from "../modules/listings/pages/AddVehiclePage";
 import ListingDetailPage from "../modules/listings/pages/ListingDetailPage";
 
-export default function AppRoutes() {
-  return (
-    <Routes>
+const appRoutes = (
+    <>
       <Route path="/login" element={<Navigate to="/dashboard" replace />} />
 
       <Route element={<ProtectedRoute />}>
@@ -39,6 +38,7 @@ export default function AppRoutes() {
 
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
-    </Routes>
-  );
-}
+    </>
+);
+
+export default appRoutes;

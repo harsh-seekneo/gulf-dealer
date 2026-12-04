@@ -10,6 +10,7 @@ import {
   uploadListingImagesDirectApi,
   uploadListingVideoMultipartApi,
 } from "../../api/vehicleListingApi";
+import { useWizardView } from "../dealerWizard/wizardView";
 import WizardFooterNav from "../WizardFooterNav";
 import { carFormConfig } from "../../config/categoryForms/carForm.config";
 import { commercialFormConfig } from "../../config/categoryForms/commercialForm.config";
@@ -34,6 +35,7 @@ const BROCHURE_MAX_SIZE_BYTES = 20 * 1024 * 1024;
 const CARAVAN_GALLERY_IMAGE_LIMIT = 10;
 
 const Step7Media = ({ useWizardHook = useBulkVehicleWizard }) => {
+  const view = useWizardView();
   const { listing, isSaving, saveMedia, goPrevious, saveDraft, singlePage, ensureListing } =
     useWizardHook();
 
@@ -118,6 +120,8 @@ const Step7Media = ({ useWizardHook = useBulkVehicleWizard }) => {
   const secondaryImagesInputRef = useRef(null);
   const completedUpload = useRef(null);
   const fileUploads = useRef(new WeakMap());
+  const [background, setBackground] = useState({});
+  const stageAttempts = useRef(new Map());
   const uploadOnce = (file, upload) => {
     if (!fileUploads.current.has(file)) {
       const request = Promise.resolve().then(upload);
@@ -127,6 +131,24 @@ const Step7Media = ({ useWizardHook = useBulkVehicleWizard }) => {
     return fileUploads.current.get(file);
   };
   const uploadImageFilesOnce = (files, listingId) => uploadListingImagesDirectApi({ listingId, files, uploadCache: fileUploads.current });
+
+  const stageUpload = (files, kind) => {
+    if (!view || !files.length) return;
+    const attempt = Symbol(kind);
+    stageAttempts.current.set(kind, attempt);
+    setBackground((current) => ({ ...current, [kind]: "pending" }));
+    ensureListing().then(({ _id: listingId }) => {
+      if (kind === "video") return uploadOnce(files[0], () => uploadListingVideoMultipartApi({
+        listingId, file: files[0], onProgress: setVideoUploadProgress,
+      }));
+      if (kind === "brochure") return uploadOnce(files[0], () => uploadListingBrochureDirectApi({ listingId, file: files[0] }));
+      return uploadImageFilesOnce(files, listingId);
+    }).then(() => {
+      if (stageAttempts.current.get(kind) === attempt) setBackground((current) => ({ ...current, [kind]: "done" }));
+    }).catch(() => {
+      if (stageAttempts.current.get(kind) === attempt) setBackground((current) => ({ ...current, [kind]: "failed" }));
+    });
+  };
 
   const totalCurrentPhotos = existingImages.length + newImagePreviews.length;
 
@@ -140,7 +162,9 @@ const Step7Media = ({ useWizardHook = useBulkVehicleWizard }) => {
       }));
       return;
     }
+    view?.markDirty();
     setFeaturedFile(file);
+    stageUpload([file], "featured image");
     setFeaturedPreview(URL.createObjectURL(file));
     setExistingFeaturedImage(null);
     setErrorMessage("");
@@ -185,7 +209,9 @@ const Step7Media = ({ useWizardHook = useBulkVehicleWizard }) => {
       setMediaErrors((previous) => ({ ...previous, images: "" }));
     }
 
+    if (filesToAdd.length) view?.markDirty();
     setNewImageFiles((previous) => [...previous, ...filesToAdd]);
+    stageUpload([...newImageFiles, ...filesToAdd], "gallery");
     setNewImagePreviews((previous) => [
       ...previous,
       ...filesToAdd.map((file) => URL.createObjectURL(file)),
@@ -229,7 +255,9 @@ const Step7Media = ({ useWizardHook = useBulkVehicleWizard }) => {
       setErrorMessage("");
     }
 
+    if (filesToAdd.length) view?.markDirty();
     setNewSecondaryImageFiles((previous) => [...previous, ...filesToAdd]);
+    stageUpload([...newSecondaryImageFiles, ...filesToAdd], "interior images");
     setNewSecondaryImagePreviews((previous) => [
       ...previous,
       ...filesToAdd.map((file) => URL.createObjectURL(file)),
@@ -243,6 +271,7 @@ const Step7Media = ({ useWizardHook = useBulkVehicleWizard }) => {
   };
 
   const removeNewSecondaryImage = (index) => {
+    view?.markDirty();
     setNewSecondaryImageFiles((previous) =>
       previous.filter((_, i) => i !== index),
     );
@@ -252,6 +281,7 @@ const Step7Media = ({ useWizardHook = useBulkVehicleWizard }) => {
   };
 
   const removeExistingImage = (key) => {
+    view?.markDirty();
     setExistingImages((previous) =>
       previous.filter((image) => image.key !== key),
     );
@@ -259,6 +289,7 @@ const Step7Media = ({ useWizardHook = useBulkVehicleWizard }) => {
   };
 
   const removeNewImage = (index) => {
+    view?.markDirty();
     setNewImageFiles((previous) => previous.filter((_, i) => i !== index));
     setNewImagePreviews((previous) => previous.filter((_, i) => i !== index));
   };
@@ -275,7 +306,9 @@ const Step7Media = ({ useWizardHook = useBulkVehicleWizard }) => {
       return;
     }
 
+    view?.markDirty();
     setVideoFile(file);
+    stageUpload([file], "video");
     setVideoName(file.name);
     setVideoUploadProgress(null);
     setExistingVideo(null);
@@ -284,6 +317,7 @@ const Step7Media = ({ useWizardHook = useBulkVehicleWizard }) => {
   };
 
   const removeVideo = () => {
+    view?.markDirty();
     setVideoFile(null);
     setVideoName("");
     setVideoUploadProgress(null);
@@ -296,12 +330,15 @@ const Step7Media = ({ useWizardHook = useBulkVehicleWizard }) => {
       setErrorMessage("Brochure must be 20MB or smaller.");
       return;
     }
+    view?.markDirty();
     setBrochureFile(file);
+    stageUpload([file], "brochure");
     setBrochureName(file.name);
     setExistingBrochure(null);
   };
 
   const removeBrochure = () => {
+    view?.markDirty();
     setBrochureFile(null);
     setBrochureName("");
     setExistingBrochure(null);
@@ -417,6 +454,19 @@ const Step7Media = ({ useWizardHook = useBulkVehicleWizard }) => {
 
   return (
     <div>
+      {view && <div className="space-y-2">
+        {Object.entries({
+          "featured image": featuredFile ? [featuredFile] : [], gallery: newImageFiles, "interior images": newSecondaryImageFiles,
+          video: videoFile ? [videoFile] : [], brochure: brochureFile ? [brochureFile] : [],
+        }).filter(([kind, files]) => files.length && background[kind]).map(([kind, files]) => (
+          <div key={kind} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+            <span className="capitalize">{kind}</span>
+            {background[kind] === "failed"
+              ? <button type="button" className="font-semibold text-blue-700" onClick={() => stageUpload(files, kind)}>Retry upload</button>
+              : <span role="status">{background[kind] === "done" ? "Uploaded" : kind === "video" && videoUploadProgress != null ? "Uploading · " + videoUploadProgress + "%" : "Uploading…"}</span>}
+          </div>
+        ))}
+      </div>}
       <h2 className="text-lg font-bold text-slate-950">Media Upload</h2>
       <p className="mt-1 text-sm text-slate-500">{mediaIntro}</p>
 

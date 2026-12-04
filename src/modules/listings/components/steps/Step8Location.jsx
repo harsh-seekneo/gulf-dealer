@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 
 import { useListingFormState } from "../../hooks/useListingFormState";
+import { useWizardView } from "../dealerWizard/wizardView";
 import { useBulkVehicleWizard } from "../../context/BulkVehicleWizardContext";
 import {
   GULF_COUNTRIES,
@@ -15,7 +16,7 @@ import FormField from "../FormField";
 import ToggleSwitch from "../ToggleSwitch";
 import WizardFooterNav from "../WizardFooterNav";
 import MapLinkPreview from "../MapLinkPreview";
-import { Info } from "lucide-react";
+import { Info, LocateFixed } from "lucide-react";
 import { previewListingMapApi } from "../../api/vehicleListingApi";
 import { carFormConfig } from "../../config/categoryForms/carForm.config";
 import { commercialFormConfig } from "../../config/categoryForms/commercialForm.config";
@@ -42,6 +43,7 @@ const inputClass =
   "h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100";
 
 const Step8Location = ({ useWizardHook = useBulkVehicleWizard }) => {
+  const view = useWizardView();
   const { listing, isSaving, saveStep, goPrevious, saveDraft, singlePage } =
     useWizardHook();
   const { user } = useAuth();
@@ -81,6 +83,8 @@ const Step8Location = ({ useWizardHook = useBulkVehicleWizard }) => {
 
   const [errors, setErrors] = useState({});
   const fieldRefs = useRef({});
+  const locationRequest = useRef(0);
+  const [locationNotice, setLocationNotice] = useState("");
   const selectedCountry = accountCountry || country;
 
   const governorateOptions = useMemo(() => {
@@ -165,19 +169,19 @@ const Step8Location = ({ useWizardHook = useBulkVehicleWizard }) => {
 
   return (
     <div>
-      <h2 className="text-lg font-bold text-slate-950">Seller &amp; Location</h2>
-      <p className="mt-1 text-sm text-slate-500">
+      <h2 hidden={Boolean(view)} className="text-lg font-bold text-slate-950">Seller &amp; Location</h2>
+      <p hidden={Boolean(view)} className="mt-1 text-sm text-slate-500">
         Tell buyers where the vehicle is located.
       </p>
 
-      {formType === "SPECIAL_NUMBER" && (
+      {formType === "SPECIAL_NUMBER" && (!view || view.active === "seller") && (
         <div className="mt-5">
           <SellerAutoInfo />
         </div>
       )}
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <div ref={(node) => { fieldRefs.current.country = node; }}>
+        <div {...view?.field("country", "Country", 8, errors.country, !selectedCountry)} ref={(node) => { fieldRefs.current.country = node; }}>
         <FormField label="Country" required error={errors.country}>
           <ModalSelect
             label="Country"
@@ -196,7 +200,7 @@ const Step8Location = ({ useWizardHook = useBulkVehicleWizard }) => {
         </FormField>
         </div>
 
-        <div ref={(node) => { fieldRefs.current.governorate = node; }}>
+        <div {...view?.field("governorate", "State / Governorate", 8, errors.governorate, !selectedGovernorate)} ref={(node) => { fieldRefs.current.governorate = node; }}>
         <FormField label="State / Governorate" required error={errors.governorate}>
           <ModalSelect
             label="State / Governorate"
@@ -215,7 +219,7 @@ const Step8Location = ({ useWizardHook = useBulkVehicleWizard }) => {
         </FormField>
         </div>
 
-        <div className={hasAreaField ? "" : "sm:col-span-2"} ref={(node) => { fieldRefs.current.city = node; }}>
+        <div {...view?.field("city", "City", 8, errors.city, !selectedCity)} className={hasAreaField ? "" : "sm:col-span-2"} ref={(node) => { fieldRefs.current.city = node; }}>
         <FormField label="City" required error={errors.city}>
           <ModalSelect
             label="City"
@@ -235,7 +239,7 @@ const Step8Location = ({ useWizardHook = useBulkVehicleWizard }) => {
         </div>
 
         {hasAreaField && (
-          <div ref={(node) => { fieldRefs.current.area = node; }}>
+          <div {...view?.field("locationDetails", "Location details", 8, errors.area)} ref={(node) => { fieldRefs.current.area = node; }}>
           <FormField label="Area" required error={errors.area}>
             <input
               type="text"
@@ -253,7 +257,7 @@ const Step8Location = ({ useWizardHook = useBulkVehicleWizard }) => {
         )}
       </div>
 
-      <div ref={(node) => { fieldRefs.current.mapsLink = node; }} className="mt-4">
+      <div {...view?.field("locationDetails", "Location details", 8, errors.mapsLink)} ref={(node) => { fieldRefs.current.mapsLink = node; }} className="mt-4">
         <div className="relative">
           <FormField label="Maps Link" error={errors.mapsLink}>
             <input
@@ -264,6 +268,8 @@ const Step8Location = ({ useWizardHook = useBulkVehicleWizard }) => {
               maxLength={2048}
               value={mapsLink}
               onChange={(e) => {
+                locationRequest.current += 1;
+                setLocationNotice("");
                 setMapsLink(e.target.value);
                 setErrors((previous) => ({ ...previous, mapsLink: "" }));
               }}
@@ -281,15 +287,35 @@ const Step8Location = ({ useWizardHook = useBulkVehicleWizard }) => {
             <p>In Google Maps, select a place or drop a pin. Tap Share, then Copy link, and paste it here.</p>
           </details>
         </div>
-        <MapLinkPreview
+        {view && !mapsLink.trim() && selectedCountry
+          ? <iframe title="Selected region map" className="mt-3 h-52 w-full rounded-xl border border-slate-200" loading="lazy"
+              referrerPolicy="no-referrer" src={"https://maps.google.com/maps?" + new URLSearchParams({
+                q: [selectedCity, selectedGovernorate, selectedCountry].filter(Boolean).join(", "), output: "embed",
+              })} />
+          : <MapLinkPreview
           value={mapsLink}
           country={selectedCountry}
           savedLocation={existingLocation}
           hideError={Boolean(errors.mapsLink)}
-        />
+        />}
+        {view && window.isSecureContext && navigator.geolocation && <button type="button" className="mt-3 inline-flex items-center gap-2 rounded-lg border border-blue-200 px-3 py-2 text-sm font-semibold text-blue-900"
+          onClick={() => {
+            const attempt = ++locationRequest.current;
+            setLocationNotice("Getting your location…");
+            navigator.geolocation.getCurrentPosition(({ coords }) => {
+              if (attempt !== locationRequest.current) return;
+              view.markDirty();
+              setMapsLink("https://www.google.com/maps?" + new URLSearchParams({ q: coords.latitude.toFixed(6) + "," + coords.longitude.toFixed(6) }));
+              setErrors((previous) => ({ ...previous, mapsLink: "" }));
+              setLocationNotice("Current location added to the Maps link.");
+            }, () => {
+              if (attempt === locationRequest.current) setLocationNotice("Current location is unavailable. You can paste a Maps link instead.");
+            }, { timeout: 12000 });
+          }}><LocateFixed size={17} /> Use my current location</button>}
+        {locationNotice && <p role="status" className="mt-2 text-sm text-slate-700">{locationNotice}</p>}
       </div>
 
-      <div className="mt-5 divide-y divide-slate-100 rounded-xl border border-slate-200 px-4">
+      <div {...view?.field("seller", "Seller Details", 8)} className="mt-5 divide-y divide-slate-100 rounded-xl border border-slate-200 px-4">
         <ToggleSwitch
           label="Show Phone Number"
           description="Buyers can call you directly"

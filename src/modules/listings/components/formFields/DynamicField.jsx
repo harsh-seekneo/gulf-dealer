@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import DealerOptionPicker from "../dealerWizard/DealerOptionPicker";
+import { useWizardView } from "../dealerWizard/wizardView";
 import { ModalSelect } from "./SelectionFlowProvider";
 import ColorSwatchField from "./ColorSwatchField";
 import PhoneNumberField from "./PhoneNumberField";
@@ -36,6 +38,7 @@ const getCounterClass = (currentLength, maxLength) => {
 };
 
 const DynamicField = ({ field, value, onChange, error, form, categoryId }) => {
+  const view = useWizardView();
   const errorClass = error
     ? "border-red-400 ring-2 ring-red-400 ring-offset-1"
     : "border-slate-300";
@@ -341,6 +344,7 @@ const DynamicField = ({ field, value, onChange, error, form, categoryId }) => {
     case "brandSelect":
       return (
         <ModalSelect
+          brandSearchCategory={categoryId}
             label={field.label}
           value={value ?? ""}
           onChange={(e) => onChange(e.target.value)}
@@ -405,6 +409,9 @@ const DynamicField = ({ field, value, onChange, error, form, categoryId }) => {
       return <ColorSwatchField value={value} onChange={onChange} swatches={field.swatches} error={error} />;
 
     case "toggleSwitch":
+      if (view) return <DealerOptionPicker label={field.label} value={Boolean(value)} disabled={isDisabled}
+        options={[{ value: true, label: "Yes" }, { value: false, label: "No" }]}
+        onPick={(item) => { onChange(item.value); view.advance(); }} />;
   return (
     <ToggleSwitch
       checked={Boolean(value)}

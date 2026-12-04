@@ -1,5 +1,13 @@
-import AppRoutes from "./AppRoutes";
+import { Outlet } from "react-router-dom";
+import { ToastProvider } from "../context/ToastContext";
+import { AuthProvider } from "../modules/auth/context/AuthContext";
 
 export default function App() {
-  return <AppRoutes />;
+  return (
+    <ToastProvider>
+      <AuthProvider>
+        <Outlet />
+      </AuthProvider>
+    </ToastProvider>
+  );
 }

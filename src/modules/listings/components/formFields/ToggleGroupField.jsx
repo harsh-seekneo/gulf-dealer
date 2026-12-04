@@ -5,6 +5,7 @@ const ToggleGroupField = ({ value, onChange, options, error }) => {
         <button
           key={option.value}
           type="button"
+          aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
           className={`flex-1 rounded-lg py-2 text-sm font-semibold transition-colors duration-150 ${
             value === option.value ? "bg-blue-600 text-white shadow-sm" : "text-slate-600 hover:bg-white"
