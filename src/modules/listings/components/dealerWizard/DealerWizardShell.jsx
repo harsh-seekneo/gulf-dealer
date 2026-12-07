@@ -185,12 +185,17 @@ export default function DealerWizardShell({ listing, categoryId, busy, message, 
         </div>
         {(message || !isSetup) && <footer className="dealer-wizard-footer">
           {(message || (hint === active && hint !== null)) && <p role="status" className="mb-2 text-sm text-slate-700">{message || "Complete this field to continue."}</p>}
-          {!isSetup && <div className="flex items-center justify-between gap-2">
-            <button type="button" className={button + " text-blue-700"} disabled={busy || index === 0} onClick={() => setNavigation({ id: tabs[index - 1].id })}><ArrowLeft size={16} /> Previous</button>
-            <span className="text-xs text-slate-600">{index + 1} / {tabs.length}</span>
+          {!isSetup && <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+            <button type="button" className={button + " justify-self-start text-blue-700"} disabled={busy || index === 0} onClick={() => setNavigation({ id: tabs[index - 1].id })}><ArrowLeft size={16} /> Previous</button>
+            <span aria-hidden="true" className="flex gap-1.5">
+              {[0, 25, 50, 75].map((threshold) => (
+                <span key={threshold} className={"size-2 rounded-full " +
+                  (progress > threshold ? "bg-[var(--wizard-blue)]" : "bg-slate-300")} />
+              ))}
+            </span>
             {active === "review"
-              ? <button type="button" disabled={busy} className={button + " dealer-wizard-primary"} onClick={() => save(true)}>{busy ? "Saving…" : listing.status === "DRAFT" ? "Publish listing" : "Save changes"}</button>
-              : <button type="button" disabled={busy} className={button + " dealer-wizard-primary"} onClick={() => advance(true)}>Next <ArrowRight size={16} /></button>}
+              ? <button type="button" disabled={busy} className={button + " dealer-wizard-primary justify-self-end"} onClick={() => save(true)}>{busy ? "Saving…" : listing.status === "DRAFT" ? "Publish listing" : "Save changes"}</button>
+              : <button type="button" disabled={busy} className={button + " dealer-wizard-primary justify-self-end"} onClick={() => advance(true)}>Next <ArrowRight size={16} /></button>}
           </div>}
         </footer>}
       </div>
